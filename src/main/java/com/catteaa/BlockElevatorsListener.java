@@ -3,7 +3,7 @@ package com.catteaa;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 
 import net.kyori.adventure.text.TextReplacementConfig;
-
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.SoundCategory;
@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,48 +39,48 @@ public class BlockElevatorsListener implements Listener {
     private final Map<UUID, Long> messagesCooldown = new ConcurrentHashMap<>();
 
     @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        final UUID uuid = event.getPlayer().getUniqueId();
+        elevatorsCooldowns.remove(uuid);
+        messagesCooldown.remove(uuid);
+    }
+
+    @EventHandler
     public void onPlayerJump(PlayerJumpEvent event) {
-        final Block block = event.getFrom().getBlock().getRelative(BlockFace.DOWN);
-        final Material mat = block.getType();
-        final int distance = plugin.getDistance(mat);
-        if (distance < 2) {
+        final ElevatorSettings settings = plugin.getElevatorSettings();
+        final Player player = event.getPlayer();
+        if (settings.isWorldDisabled(player)) {
             return;
         }
-        final Player player = event.getPlayer();
+        final Block block = event.getFrom().getBlock().getRelative(BlockFace.DOWN);
+        final Material mat = block.getType();
+        final int minDistance = settings.getMinDistance(mat);
+        if (minDistance < 2) {
+            return;
+        }
         final World world = block.getWorld();
         final int x = block.getX();
         final int y = block.getY();
         final int z = block.getZ();
         final int worldMaxHeight = world.getMaxHeight();
-        // Search for the next elevator
-        for (int i = 3; i <= distance + 1 && y + i < worldMaxHeight; i++) {
+        final int maxDistance = settings.getMaxDistance(mat);
+        for (int i = minDistance + 1; i <= maxDistance + 1 && y + i < worldMaxHeight; i++) {
             final Block target = world.getBlockAt(x, y + i, z);
             if (target.getType() != mat) {
                 continue;
             }
-            // Check whether the destination is safe
             final Block feet = target.getRelative(BlockFace.UP);
-            // Blocks above the world height cannot suffocate the player
-            if (feet.getY() < worldMaxHeight && !feet.isPassable()) {
+            if (isUnsafe(feet.getType())) {
                 continue;
             }
-            final Block head = feet.getRelative(BlockFace.UP);
-            if (head.getY() < worldMaxHeight && !head.isPassable()) {
+            final BoundingBox feetBlockBox = feet.getBoundingBox();
+            if (feetBlockBox.getHeight() >= 1 && feetBlockBox.getWidthX() >= 1 && feetBlockBox.getWidthZ() >= 1) {
                 continue;
             }
-            if (!player.hasPermission("blockelevators.use")) {
-                if (canSendMessages(player.getUniqueId())) {
-                    player.sendActionBar(plugin.getMessage("No-Use-Permission"));
-                }
-                return;
+            if (isUnsafe(feet.getRelative(BlockFace.UP).getType())) {
+                continue;
             }
-            if (plugin.getCooldown() > 0 && isElevatorsCooldown(player)) {
-                return;
-            }
-            final Location destination = target.getLocation().add(0.5, 1, 0.5);
-            destination.setYaw(player.getYaw());
-            destination.setPitch(player.getPitch());
-            handleTeleportPlayer(player, destination, plugin.getUpSound(mat));
+            handleTeleportPlayer(player, target, mat, feetBlockBox.getMaxY(), true);
             return;
         }
     }
@@ -89,63 +90,87 @@ public class BlockElevatorsListener implements Listener {
         if (!event.isSneaking()) {
             return;
         }
+        final ElevatorSettings settings = plugin.getElevatorSettings();
         final Player player = event.getPlayer();
+        if (settings.isWorldDisabled(player)) {
+            return;
+        }
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
         final Block block = player.getLocation().getBlock().getRelative(BlockFace.DOWN);
         final Material mat = block.getType();
-        final int distance = plugin.getDistance(mat);
-        if (distance < 2) {
+        final int minDistance = settings.getMinDistance(mat);
+        if (minDistance < 2) {
             return;
         }
         final World world = block.getWorld();
         final int x = block.getX();
         final int y = block.getY();
         final int z = block.getZ();
-        // Search for the next elevator
-        for (int i = 3; i <= distance + 1 && y - i >= world.getMinHeight(); i++) {
+        final int maxDistance = settings.getMaxDistance(mat);
+        for (int i = minDistance + 1; i <= maxDistance + 1 && y - i >= world.getMinHeight(); i++) {
             final Block target = world.getBlockAt(x, y - i, z);
             if (target.getType() != mat) {
                 continue;
             }
-            // Check whether the destination is safe
             final Block feet = target.getRelative(BlockFace.UP);
-            if (!feet.isPassable()) {
+            if (isUnsafe(feet.getType())) {
                 continue;
             }
-            final Block head = feet.getRelative(BlockFace.UP);
-            if (!head.isPassable()) {
+            final BoundingBox feetBlockBox = feet.getBoundingBox();
+            if (feetBlockBox.getHeight() >= 1 && feetBlockBox.getWidthX() >= 1 && feetBlockBox.getWidthZ() >= 1) {
                 continue;
             }
-            if (!player.hasPermission("blockelevators.use")) {
-                if (canSendMessages(player.getUniqueId())) {
-                    player.sendActionBar(plugin.getMessage("No-Use-Permission"));
-                }
-                return;
+            if (isUnsafe(feet.getRelative(BlockFace.UP).getType())) {
+                continue;
             }
-            if (plugin.getCooldown() > 0 && isElevatorsCooldown(player)) {
-                return;
-            }
-            final Location destination = target.getLocation().add(0.5, 1, 0.5);
-            destination.setYaw(player.getYaw());
-            destination.setPitch(player.getPitch());
-            handleTeleportPlayer(player, destination, plugin.getDownSound(mat));
+            handleTeleportPlayer(player, target, mat, feetBlockBox.getMaxY(), false);
             return;
         }
     }
 
-    @EventHandler
-    public void onPlayerQuit(PlayerQuitEvent event) {
-        final UUID uuid = event.getPlayer().getUniqueId();
-        elevatorsCooldowns.remove(uuid);
-        messagesCooldown.remove(uuid);
+    private boolean isUnsafe(@NotNull Material mat) {
+        return mat == Material.LAVA || mat.isOccluding();
     }
 
-    private void handleTeleportPlayer(@NotNull Player player, @NotNull Location destination, @Nullable ElevatorSound sound) {
-        if (player.teleport(destination) && sound != null) {
-            player.playSound(player.getLocation(), sound.sound(), SoundCategory.MASTER, sound.volume(), sound.pitch());
+    private void handleTeleportPlayer(@NotNull Player player, @NotNull Block target, @NotNull Material mat, double feetBlockBoxMaxY, boolean isUp) {
+        if (!player.hasPermission("blockelevators.use")) {
+            if (canSendMessages(player.getUniqueId())) {
+                player.sendActionBar(plugin.getMessage("No-Use-Permission"));
+            }
+            return;
         }
+        final int cooldown = plugin.getCooldown();
+        if (cooldown > 0 && isElevatorsCooldown(player, cooldown)) {
+            return;
+        }
+        final double destY = 1 + (feetBlockBoxMaxY - Math.floor(feetBlockBoxMaxY));
+        final Location dest = target.getLocation().add(0.5, destY, 0.5);
+        dest.setYaw(player.getYaw());
+        dest.setPitch(player.getPitch());
+        player.teleportAsync(dest).thenAccept(success -> {
+            if (success) {
+                final ElevatorSound sound = isUp ? plugin.getUpSound(mat) : plugin.getDownSound(mat);
+                playElevatorSound(player, sound);
+            }
+        });
     }
 
-    private boolean isElevatorsCooldown(@NotNull Player player) {
+    private void playElevatorSound(@NotNull Player player, @Nullable ElevatorSound sound) {
+        if (sound == null) {
+            return;
+        }
+        player.getScheduler().run(plugin, task -> player.playSound(
+                player.getLocation(),
+                sound.sound(),
+                SoundCategory.MASTER,
+                sound.volume(),
+                sound.pitch()
+        ), null);
+    }
+
+    private boolean isElevatorsCooldown(@NotNull Player player, int cooldown) {
         final UUID uuid = player.getUniqueId();
         final long now = System.nanoTime();
         final Long expireTime = elevatorsCooldowns.get(uuid);
@@ -160,7 +185,7 @@ public class BlockElevatorsListener implements Listener {
             }
             return true;
         }
-        elevatorsCooldowns.put(uuid, now + (plugin.getCooldown() * NANOS_PER_SECOND));
+        elevatorsCooldowns.put(uuid, now + (cooldown * NANOS_PER_SECOND));
         return false;
     }
 

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -14,21 +15,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 
 public class BlockElevators extends JavaPlugin {
 
+    private volatile ElevatorSettings elevatorSettings = ElevatorSettings.empty();
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
     private FileConfiguration messages;
     private Component prefix;
-    private int cooldown;
-
-    private final Map<Material, Integer> ELEVATOR_DISTANCES = new ConcurrentHashMap<>();
-    private final Map<Material, ElevatorSound> UP_SOUNDS = new ConcurrentHashMap<>();
-    private final Map<Material, ElevatorSound> DOWN_SOUNDS = new ConcurrentHashMap<>();
+    private volatile int cooldown;
 
     @Override
     public void onEnable() {
@@ -43,7 +43,9 @@ public class BlockElevators extends JavaPlugin {
             blockelevators.setExecutor(executor);
             blockelevators.setTabCompleter(executor);
         }
-        getLogger().info("Issue_Feedback: https://github.com/CatTeaA/BlockElevators/issues");
+        ConsoleCommandSender sender = getServer().getConsoleSender();
+        sender.sendMessage(MINI_MESSAGE.deserialize("<green>BlockElevators has been enabled!"));
+        sender.sendMessage(MINI_MESSAGE.deserialize("<yellow>Issue_Feedback: <white>https://github.com/CatTeaA/BlockElevators/issues"));
     }
 
     public void loadSettings() {
@@ -52,29 +54,39 @@ public class BlockElevators extends JavaPlugin {
     }
 
     public void reloadSettings() {
+        if (!new File(getDataFolder(), "config.yml").exists()) {
+            saveDefaultConfig();
+        }
         reloadConfig();
         loadSettings();
         loadMessages();
     }
 
     public void loadElevators() {
-        ELEVATOR_DISTANCES.clear();
-        UP_SOUNDS.clear();
-        DOWN_SOUNDS.clear();
+        final Map<Material, Integer> minDistances = new HashMap<>();
+        final Map<Material, Integer> maxDistances = new HashMap<>();
+        final Map<Material, ElevatorSound> upSounds = new HashMap<>();
+        final Map<Material, ElevatorSound> downSounds = new HashMap<>();
+        final Set<String> disabledWorlds = new HashSet<>();
+        for (String world : getConfig().getStringList("Disabled-Worlds")) {
+            disabledWorlds.add(world.toLowerCase(Locale.ROOT));
+        }
         final ConfigurationSection section = getConfig().getConfigurationSection("Elevators");
-        if (section == null) {
-            return;
-        }
-        for (String key : section.getKeys(false)) {
-            final Material mat = Material.matchMaterial(key);
-            if (mat == null || !section.getBoolean(key + ".enabled", true)) {
-                continue;
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                final Material mat = Material.matchMaterial(key);
+                if (mat == null || !section.getBoolean(key + ".enabled", true)) {
+                    continue;
+                }
+                final int minDistance = Math.max(2, section.getInt(key + ".min-distance", 2));
+                final int maxDistance = Math.max(minDistance, section.getInt(key + ".max-distance", 16));
+                minDistances.put(mat, minDistance);
+                maxDistances.put(mat, maxDistance);
+                loadElevatorSound(section.getList(key + ".up-sound"), upSounds, mat);
+                loadElevatorSound(section.getList(key + ".down-sound"), downSounds, mat);
             }
-            final int distance = Math.max(2, section.getInt(key + ".distance", 16));
-            ELEVATOR_DISTANCES.put(mat, distance);
-            loadElevatorSound(section.getList(key + ".up-sound"), UP_SOUNDS, mat);
-            loadElevatorSound(section.getList(key + ".down-sound"), DOWN_SOUNDS, mat);
         }
+        elevatorSettings = new ElevatorSettings(minDistances, maxDistances, upSounds, downSounds, disabledWorlds);
     }
 
     private void loadElevatorSound(List<?> values, @NotNull Map<Material, ElevatorSound> sounds, @NotNull Material mat) {
@@ -106,16 +118,16 @@ public class BlockElevators extends JavaPlugin {
         return prefix.append(MINI_MESSAGE.deserialize(messages.getString(path, "")));
     }
 
-    public int getDistance(Material mat) {
-        return ELEVATOR_DISTANCES.getOrDefault(mat, 0);
-    }
-
     public @Nullable ElevatorSound getUpSound(Material mat) {
-        return UP_SOUNDS.get(mat);
+        return elevatorSettings.getUpSound(mat);
     }
 
     public @Nullable ElevatorSound getDownSound(Material mat) {
-        return DOWN_SOUNDS.get(mat);
+        return elevatorSettings.getDownSound(mat);
+    }
+
+    public ElevatorSettings getElevatorSettings() {
+        return elevatorSettings;
     }
 
     public int getCooldown() {

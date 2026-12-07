@@ -1,26 +1,33 @@
 # Don't modify this
 ConfigVersion: 1.0
 
-# Cooldown duration in seconds (Default: 0, disabled)
+# Cooldown duration in seconds (Default: 0)
 Cooldown: 0
+
+# Worlds where elevators are disabled. Empty to allow all worlds.
+Disabled-Worlds: []
 
 # Elevator blocks
 Elevators:
   # https://jd.papermc.io/paper/org/bukkit/Sound.html
   # Sound format: [sound, volume, pitch]
   # Default: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
+  # min-distance cannot be less than 2.
   IRON_BLOCK:
     enabled: true
-    distance: 16
+    min-distance: 2
+    max-distance: 16
     up-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
     down-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
   DIAMOND_BLOCK:
     enabled: true
-    distance: 32
+    min-distance: 2
+    max-distance: 32
     up-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
     down-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
   NETHERITE_BLOCK:
     enabled: true
-    distance: 64
+    min-distance: 2
+    max-distance: 64
     up-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
     down-sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
