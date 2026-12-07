@@ -1,0 +1,9 @@
+# BlockElevators language file
+
+Prefix: "<gold>[<white>BlockElevators</white>]</gold> "
+
+No-Command-Permission: "<red>You don't have permission to use this command."
+No-Use-Permission: "<red>You don't have permission to use elevators."
+Cooldown: "<red>Please wait <seconds> seconds before using the elevator again."
+Command-Usage: "<red>Usage: <white>/blockelevators reload"
+Reload-Success: "<green>BlockElevators configuration reloaded."

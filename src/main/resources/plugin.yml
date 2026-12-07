@@ -1,0 +1,22 @@
+name: BlockElevators
+main: com.catteaa.BlockElevators
+version: ${project.version}
+description: A modern and lightweight elevator solution
+folia-supported: true
+api-version: 1.20
+author: CatTeaA
+
+commands:
+  blockelevators:
+    description: BlockElevators command
+    usage: /blockelevators reload
+    permission: blockelevators.reload
+
+permissions:
+  blockelevators.use:
+    description: Allows using elevators
+    default: true
+
+  blockelevators.reload:
+    description: Allows reloading BlockElevators configuration
+    default: op
