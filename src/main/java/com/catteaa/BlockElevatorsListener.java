@@ -54,17 +54,27 @@ public final class BlockElevatorsListener implements Listener {
         if (set.isWorldDisabled(player)) {
             return;
         }
-        final Block block = event.getFrom().getBlock().getRelative(BlockFace.DOWN);
-        final Material mat = block.getType();
-        final int minDistance = set.getMinDistance(mat);
-        if (minDistance < 2) {
-            return;
+        // Prioritize the block below the player's feet, then check the block at their legs.
+        final Block elevator;
+        final Block playerBlock = event.getFrom().getBlock();
+        final Block belowBlock = playerBlock.getRelative(BlockFace.DOWN);
+        Material mat = belowBlock.getType();
+        int minDistance = set.getMinDistance(mat);
+        if (minDistance >= 2) {
+            elevator = belowBlock;
+        } else {
+            mat = playerBlock.getType();
+            minDistance = set.getMinDistance(mat);
+            if (minDistance < 2) {
+                return;
+            }
+            elevator = playerBlock;
         }
         final int maxDistance = set.getMaxDistance(mat);
-        final World world = block.getWorld();
-        final int x = block.getX();
-        final int y = block.getY();
-        final int z = block.getZ();
+        final World world = elevator.getWorld();
+        final int x = elevator.getX();
+        final int y = elevator.getY();
+        final int z = elevator.getZ();
         final int worldMaxHeight = world.getMaxHeight();
         for (int i = minDistance + 1; i <= maxDistance + 1 && y + i < worldMaxHeight; i++) {
             final Block target = world.getBlockAt(x, y + i, z);
@@ -87,17 +97,27 @@ public final class BlockElevatorsListener implements Listener {
         if (player.getGameMode() == GameMode.SPECTATOR) {
             return;
         }
-        final Block block = player.getLocation().getBlock().getRelative(BlockFace.DOWN);
-        final Material mat = block.getType();
-        final int minDistance = set.getMinDistance(mat);
-        if (minDistance < 2) {
-            return;
+        // Prioritize the block below the player's feet, then check the block at their legs.
+        final Block elevator;
+        final Block playerBlock = player.getLocation().getBlock();
+        final Block belowBlock = playerBlock.getRelative(BlockFace.DOWN);
+        Material mat = belowBlock.getType();
+        int minDistance = set.getMinDistance(mat);
+        if (minDistance >= 2) {
+            elevator = belowBlock;
+        } else {
+            mat = playerBlock.getType();
+            minDistance = set.getMinDistance(mat);
+            if (minDistance < 2) {
+                return;
+            }
+            elevator = playerBlock;
         }
         final int maxDistance = set.getMaxDistance(mat);
-        final World world = block.getWorld();
-        final int x = block.getX();
-        final int y = block.getY();
-        final int z = block.getZ();
+        final World world = elevator.getWorld();
+        final int x = elevator.getX();
+        final int y = elevator.getY();
+        final int z = elevator.getZ();
         final int worldMinHeight = world.getMinHeight();
         for (int i = minDistance + 1; i <= maxDistance + 1 && y - i >= worldMinHeight; i++) {
             final Block target = world.getBlockAt(x, y - i, z);
@@ -107,9 +127,9 @@ public final class BlockElevatorsListener implements Listener {
         }
     }
 
-    private boolean tryTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material mat, boolean isUp) {
+    private boolean tryTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator, boolean isUp) {
         final Material targetType = target.getType();
-        if (targetType != mat) {
+        if (targetType != elevator) {
             return false;
         }
         final Block feet = target.getRelative(BlockFace.UP);
@@ -118,15 +138,16 @@ public final class BlockElevatorsListener implements Listener {
             return false;
         }
         final BoundingBox feetBlockBox = feet.getBoundingBox();
+        // Reject elevators with a full-block collision box above them.
         if (feetBlockBox.getHeight() >= 1 && feetBlockBox.getWidthX() >= 1 && feetBlockBox.getWidthZ() >= 1) {
             return false;
         }
+        // Only check the head block's material since the feet block is already safe.
         final Block head = feet.getRelative(BlockFace.UP);
         if (isUnsafe(head.getType())) {
             return false;
         }
-        final double feetBlockBoxMaxY = feetBlockBox.getMaxY();
-        handleTeleportPlayer(set, player, target, mat, feetBlockBoxMaxY, isUp);
+        handleTeleportPlayer(set, player, target, elevator, feet, feetBlockBox, isUp);
         return true;
     }
 
@@ -134,7 +155,8 @@ public final class BlockElevatorsListener implements Listener {
         return mat == Material.LAVA || mat.isOccluding();
     }
 
-    private void handleTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material mat, double feetBlockBoxMaxY, boolean isUp) {
+    private void handleTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator,
+                                      @NotNull Block feet, @NotNull BoundingBox feetBlockBox, boolean isUp) {
         if (!player.hasPermission("blockelevators.use")) {
             if (canSendMessages(player.getUniqueId())) {
                 player.sendActionBar(set.getMessage("No-Use-Permission"));
@@ -144,16 +166,39 @@ public final class BlockElevatorsListener implements Listener {
         if (isElevatorsCooldown(set, player)) {
             return;
         }
-        final double destY = 1 + (feetBlockBoxMaxY - Math.floor(feetBlockBoxMaxY));
+        // Better supports all non-standard block heights.
+        final double targetY = target.getY();
+        double destY = targetY;
+        if (!target.isPassable()) {
+            final BoundingBox targetBox = target.getBoundingBox();
+            if (containsCenter(target, targetBox)) {
+                destY = Math.max(destY, targetBox.getMaxY());
+            }
+        }
+        if (!feet.isPassable() && containsCenter(feet, feetBlockBox)) {
+            destY = Math.max(destY, feetBlockBox.getMaxY());
+        }
+        destY = destY - targetY;
         final Location dest = target.getLocation().add(0.5, destY, 0.5);
         dest.setYaw(player.getYaw());
         dest.setPitch(player.getPitch());
         player.teleportAsync(dest).thenAccept(success -> {
             if (success) {
-                final ElevatorSound sound = isUp ? set.getUpSound(mat) : set.getDownSound(mat);
+                final ElevatorSound sound = isUp ? set.getUpSound(elevator) : set.getDownSound(elevator);
                 playElevatorSound(player, sound);
             }
         });
+    }
+
+    private boolean containsCenter(@NotNull Block block, @NotNull BoundingBox box) {
+        final double centerX = block.getX() + 0.5;
+        final double centerZ = block.getZ() + 0.5;
+        final double epsilon = 0.1;
+        return box.getHeight() > 0
+                && centerX + epsilon >= box.getMinX()
+                && centerX - epsilon < box.getMaxX()
+                && centerZ + epsilon >= box.getMinZ()
+                && centerZ - epsilon < box.getMaxZ();
     }
 
     private void playElevatorSound(@NotNull Player player, @Nullable ElevatorSound sound) {
