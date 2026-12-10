@@ -68,6 +68,10 @@ public final class BlockElevators extends JavaPlugin {
                     getLogger().warning("Invalid elevator material: " + key);
                     continue;
                 }
+                if (!mat.isBlock()) {
+                    getLogger().warning("Elevator material is not a block: " + key);
+                    continue;
+                }
                 if (!section.getBoolean(key + ".enabled", true)) {
                     continue;
                 }

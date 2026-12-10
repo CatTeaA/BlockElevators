@@ -108,11 +108,13 @@ public final class BlockElevatorsListener implements Listener {
     }
 
     private boolean tryTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material mat, boolean isUp) {
-        if (target.getType() != mat) {
+        final Material targetType = target.getType();
+        if (targetType != mat) {
             return false;
         }
         final Block feet = target.getRelative(BlockFace.UP);
-        if (isUnsafe(feet.getType())) {
+        final Material feetType = feet.getType();
+        if (targetType == feetType || isUnsafe(feetType)) {
             return false;
         }
         final BoundingBox feetBlockBox = feet.getBoundingBox();

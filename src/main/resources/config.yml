@@ -1,7 +1,7 @@
-# Don't modify this
+# Do not modify this value.
 ConfigVersion: 1.0
 
-# Cooldown duration in seconds (Default: 0)
+# Cooldown duration in seconds. (Default: 0)
 Cooldown: 0
 
 # Worlds where elevators are disabled. Empty to allow all worlds.
@@ -9,10 +9,11 @@ Disabled-Worlds: []
 
 # Elevator blocks
 Elevators:
-  # https://jd.papermc.io/paper/org/bukkit/Sound.html
+  # Material: https://jd.papermc.io/paper/org/bukkit/Material.html
+  # Sound: https://jd.papermc.io/paper/org/bukkit/Sound.html
   # Sound format: [sound, volume, pitch]
-  # Default: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
-  # min-distance cannot be less than 2.
+  # Default sound: [ENTITY_IRON_GOLEM_ATTACK, 2, 0]
+  # min-distance must be at least 2.
   IRON_BLOCK:
     enabled: true
     min-distance: 2
