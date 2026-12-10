@@ -1,16 +1,17 @@
 package com.catteaa;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-public class BlockElevatorsCommand implements CommandExecutor, TabCompleter {
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+
+import org.jetbrains.annotations.NotNull;
+
+public final class BlockElevatorsCommand implements CommandExecutor, TabCompleter {
 
     private final BlockElevators plugin;
 
@@ -19,22 +20,22 @@ public class BlockElevatorsCommand implements CommandExecutor, TabCompleter {
     }
 
     @Override
-    public boolean onCommand(CommandSender sender, @NotNull Command command, @NotNull String label, String [] args) {
+    public boolean onCommand(CommandSender sender, @NotNull Command command, @NotNull String label, String[] args) {
         if (!sender.hasPermission("blockelevators.reload")) {
-            sender.sendMessage(plugin.getMessage("No-Command-Permission"));
+            sender.sendMessage(plugin.getSettings().getMessage("No-Command-Permission"));
             return true;
         }
         if (args.length != 1 || !args[0].equalsIgnoreCase("reload")) {
-            sender.sendMessage(plugin.getMessage("Command-Usage"));
+            sender.sendMessage(plugin.getSettings().getMessage("Command-Usage"));
             return true;
         }
         plugin.reloadSettings();
-        sender.sendMessage(plugin.getMessage("Reload-Success"));
+        sender.sendMessage(plugin.getSettings().getMessage("Reload-Success"));
         return true;
     }
 
     @Override
-    public List<String> onTabComplete(CommandSender sender, @NotNull Command command, @NotNull String alias, String [] args) {
+    public List<String> onTabComplete(CommandSender sender, @NotNull Command command, @NotNull String alias, String[] args) {
         if (!sender.hasPermission("blockelevators.reload")) {
             return Collections.emptyList();
         }
