@@ -85,6 +85,7 @@ public final class BlockElevators extends JavaPlugin {
         }
         for (String world : config.getStringList("Disabled-Worlds")) {
             disabledWorlds.add(world.toLowerCase(Locale.ROOT));
+            getLogger().info("Elevators disabled in world: " + world);
         }
         final File file = new File(getDataFolder(), "lang.yml");
         if (!file.exists()) {
