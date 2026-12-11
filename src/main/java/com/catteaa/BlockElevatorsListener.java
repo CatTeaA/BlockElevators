@@ -134,6 +134,7 @@ public final class BlockElevatorsListener implements Listener {
         }
         final Block feet = target.getRelative(BlockFace.UP);
         final Material feetType = feet.getType();
+        // Skip if the block above the target elevator block is another elevator block or unsafe.
         if (targetType == feetType || isUnsafe(feetType)) {
             return false;
         }
@@ -151,7 +152,7 @@ public final class BlockElevatorsListener implements Listener {
         return true;
     }
 
-    private boolean isUnsafe(@NotNull Material mat) {
+    private static boolean isUnsafe(@NotNull Material mat) {
         return mat == Material.LAVA || mat.isOccluding();
     }
 
@@ -166,19 +167,22 @@ public final class BlockElevatorsListener implements Listener {
         if (isElevatorsCooldown(set, player)) {
             return;
         }
-        // Better supports all non-standard block heights.
+        // Start - Better supports all non-standard block heights.
         final double targetY = target.getY();
         double destY = targetY;
-        if (!target.isPassable()) {
+        // The feet block is above the target.
+        // Use its collision box first to determine the teleport height.
+        // If the feet block has no relevant collision box, check the target block.
+        if (!feet.isPassable() && containsCenter(feet, feetBlockBox)) {
+            destY = Math.max(destY, feetBlockBox.getMaxY());
+        } else if (!target.isPassable()) {
             final BoundingBox targetBox = target.getBoundingBox();
             if (containsCenter(target, targetBox)) {
                 destY = Math.max(destY, targetBox.getMaxY());
             }
         }
-        if (!feet.isPassable() && containsCenter(feet, feetBlockBox)) {
-            destY = Math.max(destY, feetBlockBox.getMaxY());
-        }
         destY = destY - targetY;
+        // End - Better supports all non-standard block heights.
         final Location dest = target.getLocation().add(0.5, destY, 0.5);
         dest.setYaw(player.getYaw());
         dest.setPitch(player.getPitch());
@@ -190,7 +194,9 @@ public final class BlockElevatorsListener implements Listener {
         });
     }
 
-    private boolean containsCenter(@NotNull Block block, @NotNull BoundingBox box) {
+    // Ignore collision boxes that do not obstruct the block center.
+    // Only consider collision boxes that overlap the player's feet position.
+    private static boolean containsCenter(@NotNull Block block, @NotNull BoundingBox box) {
         final double centerX = block.getX() + 0.5;
         final double centerZ = block.getZ() + 0.5;
         final double epsilon = 0.1;
