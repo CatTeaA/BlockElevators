@@ -16,6 +16,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import net.kyori.adventure.text.Component;
@@ -28,13 +29,30 @@ public final class BlockElevators extends JavaPlugin {
 
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
 
-    private volatile Settings settings = Settings.empty();
+    private static volatile Settings settings = Settings.empty();
+
+    private static final boolean isPaper = isPaper();
+
+    private static boolean isPaper() {
+        try {
+            Class.forName("com.destroystokyo.paper.event.player.PlayerJumpEvent", false,  BlockElevators.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ignored) {
+            return false;
+        }
+    }
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         loadSettings();
-        getServer().getPluginManager().registerEvents(new BlockElevatorsListener(this), this);
+        PluginManager pm = getServer().getPluginManager();
+        pm.registerEvents(new BlockElevatorsListener(this), this);
+//        if (isPaper) {
+//            pm.registerEvents(new PaperListener(), this);
+//        } else {
+            pm.registerEvents(new SpigotListener(), this);
+//        }
         new Metrics(this, 35929);
         final PluginCommand blockelevators = getCommand("blockelevators");
         if (blockelevators != null) {
@@ -118,7 +136,7 @@ public final class BlockElevators extends JavaPlugin {
         }
     }
 
-    public @NotNull Settings getSettings() {
+    public static @NotNull Settings getSettings() {
         return settings;
     }
 

@@ -19,8 +19,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.util.BoundingBox;
 
-import com.destroystokyo.paper.event.player.PlayerJumpEvent;
-
 import net.kyori.adventure.text.TextReplacementConfig;
 
 import org.jetbrains.annotations.NotNull;
@@ -31,13 +29,13 @@ public final class BlockElevatorsListener implements Listener {
     private static final long NANOS_PER_500_MILLIS = 500_000_000L;
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
-    private final BlockElevators plugin;
+    private static BlockElevators plugin;
 
-    private final Map<UUID, Long> elevatorsCooldowns = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> messagesCooldown = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> elevatorsCooldowns = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> messagesCooldown = new ConcurrentHashMap<>();
 
     public BlockElevatorsListener(BlockElevators plugin) {
-        this.plugin = plugin;
+        BlockElevatorsListener.plugin = plugin;
     }
 
     @EventHandler
@@ -47,16 +45,14 @@ public final class BlockElevatorsListener implements Listener {
         messagesCooldown.remove(uuid);
     }
 
-    @EventHandler
-    public void onPlayerJump(PlayerJumpEvent event) {
-        final Settings set = plugin.getSettings();
-        final Player player = event.getPlayer();
+    public static void handleElevatorUp(@NotNull Player player, @NotNull Location from) {
+        final Settings set = BlockElevators.getSettings();
         if (set.isWorldDisabled(player)) {
             return;
         }
         // Prioritize the block below the player's feet, then check the block at their legs.
         final Block elevator;
-        final Block playerBlock = event.getFrom().getBlock();
+        final Block playerBlock = from.getBlock();
         final Block belowBlock = playerBlock.getRelative(BlockFace.DOWN);
         Material mat = belowBlock.getType();
         int minDistance = set.getMinDistance(mat);
@@ -85,11 +81,11 @@ public final class BlockElevatorsListener implements Listener {
     }
 
     @EventHandler
-    public void onPlayerToggleSneak(PlayerToggleSneakEvent event) {
+    public void onElevatorDown(PlayerToggleSneakEvent event) {
         if (!event.isSneaking()) {
             return;
         }
-        final Settings set = plugin.getSettings();
+        final Settings set = BlockElevators.getSettings();
         final Player player = event.getPlayer();
         if (set.isWorldDisabled(player)) {
             return;
@@ -127,7 +123,7 @@ public final class BlockElevatorsListener implements Listener {
         }
     }
 
-    private boolean tryTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator, boolean isUp) {
+    public static boolean tryTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator, boolean isUp) {
         final Material targetType = target.getType();
         if (targetType != elevator) {
             return false;
@@ -156,7 +152,7 @@ public final class BlockElevatorsListener implements Listener {
         return mat == Material.LAVA || mat.isOccluding();
     }
 
-    private void handleTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator,
+    private static void handleTeleportPlayer(@NotNull Settings set, @NotNull Player player, @NotNull Block target, @NotNull Material elevator,
                                       @NotNull Block feet, @NotNull BoundingBox feetBlockBox, boolean isUp) {
         if (!player.hasPermission("blockelevators.use")) {
             if (canSendMessages(player.getUniqueId())) {
@@ -207,7 +203,7 @@ public final class BlockElevatorsListener implements Listener {
                 && centerZ - epsilon < box.getMaxZ();
     }
 
-    private void playElevatorSound(@NotNull Player player, @Nullable ElevatorSound sound) {
+    private static void playElevatorSound(@NotNull Player player, @Nullable ElevatorSound sound) {
         if (sound == null) {
             return;
         }
@@ -220,7 +216,7 @@ public final class BlockElevatorsListener implements Listener {
         ), null);
     }
 
-    private boolean isElevatorsCooldown(@NotNull Settings set, @NotNull Player player) {
+    private static boolean isElevatorsCooldown(@NotNull Settings set, @NotNull Player player) {
         final int cooldown = set.getCooldown();
         if (cooldown <= 0) {
             return false;
@@ -243,7 +239,7 @@ public final class BlockElevatorsListener implements Listener {
         return false;
     }
 
-    private boolean canSendMessages(@NotNull UUID uuid) {
+    private static boolean canSendMessages(@NotNull UUID uuid) {
         final long now = System.nanoTime();
         final Long expireTime = messagesCooldown.get(uuid);
         if (expireTime != null && (now - expireTime) < 0L) {
